@@ -1,4 +1,4 @@
-# Corner launcher (unreleased)
+# Corner launcher (0.16.0)
 
 In **Settings**, enable **Corner launcher** to keep a small Aquarium icon above the taskbar while Aquarium is running. It is off by default. Clicking the icon restores the existing Aquarium window, including when minimized. Closing Aquarium closes its launcher. This does not enable startup with Windows or launch companion apps.
 

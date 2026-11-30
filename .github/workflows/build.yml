@@ -59,7 +59,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: KailanBess/FishNet
-          ref: ad478e51a03773d4110d7e8705f7d6643d7d375e
+          ref: e749ce01416f0c53e4f4f53a12f5a17d80af9764
           path: companion/FishNet
       - name: Restore pinned shared Core for included FishNet
         shell: pwsh
@@ -71,15 +71,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --project companion/FishNet/tests/FishNet.ConversionTests -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Publish included FishNet 0.6.4 runtime
+      - name: Publish included FishNet 0.7.0 runtime
         shell: pwsh
         run: ./scripts/Publish-Windows.ps1 -Project companion/FishNet/src/FishNet/FishNet.csproj -PublishDirectory artifacts/FishNet -LogName fishnet-build
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: KailanBess/FishTank
-          ref: 1445a8b4ba310840ab2d52b8c57ebfd3fe0c0f48
+          ref: ad2d92319c19ac6d142b12849b1476fe0f457bfa
           path: companion/FishTank
-      - name: Validate included FishTank 0.19.0 Windows source
+      - name: Validate included FishTank 0.20.0 Windows source
         shell: pwsh
         run: |
           $root=Join-Path $PWD 'companion/FishTank'
@@ -198,7 +198,7 @@ jobs:
           if ($coreLine -notmatch '^([a-f0-9]{64})  (Aquarium\.Core\.\d+\.\d+\.\d+\.nupkg)$') { throw 'Invalid Core checksum manifest.' }
           $coreName = $Matches[2]
           if ((Get-FileHash "release/$coreName" -Algorithm SHA256).Hash -ne $Matches[1]) { throw 'Core package checksum mismatch.' }
-          $notes="Aquarium 0.14.0 adds bounded, cancellable File Organizer content comparison, explicit partial/unknown coverage and new-file-only JSON export without automatic deletion. Retains the independent Text Editor with tabs, UTF-8/UTF-16 text editing, explicit conflict-aware saves, JSON/XML/INI lexical preview and Windows user-scoped encrypted recovery. Recovery is not a portable backup. Retains the pinned companion bundle with FishTank 0.19 dependency advisory review and FishNet 0.6.4 fixed-code local activity review. Retains Core 0.4 bounded local fixed-code activity history and a Settings review/export flow. Retains optional independent System Center OS/runtime/physical-memory and account-visible Windows service observations, manual refresh and reviewed atomic JSON export. It changes no settings or services, does not query accounts or command lines and discards native process IDs, and explicitly distinguishes unsupported, unavailable, unknown and buffer-limited results. Service state is not a health/security verdict; Windows may omit services without query permission. Retains bounded in-memory CPU/RAM/process-count history, pause/failure markers and explicit process-name-free JSON history export to the optional standalone System Monitor with CPU/physical-memory/process observations, pause, filtering, sorting and reviewed local snapshot export. Missing data stays unknown; process working sets can share pages. The utility changes no process settings and is Windows-only. Export dialogs use path-only pickers, keeping existing backup/package/theme/support destinations untouched until validation and publication. Retains portable Aquarium Core 0.4.0 diagnostics probes with explicit unavailable/unsupported/unknown states, bounded background observations and safe error codes. Local support export uses the API without uploading data. Encrypted record recovery includes FishNet photo/PDF catalogs; custom media profile selectors block managed removal. Retains offline packages, versioned settings, appearance undo and previous-record recovery. Includes FishTank 0.19.0 and FishNet 0.6.4 from pinned source; FishBowl remains optional. $signature Extract the ZIP and run its single Aquarium.exe. Offline package checksums verify consistency, not independent publisher identity. Backups contain records only, not referenced games/media/saves or FishTank security data. Live UI/device acceptance and independent security review remain external checks. Standalone tools and the portable Core library package are attached. This is an initial release from the roadmap at https://chatgpt.com/share/6b08a8dd-e4a8-83e9-ab79-0f2360b34a3e ; the complete overhaul remains in progress. Tailscale is excluded."
+          $notes="Aquarium 0.16.0 adds an optional small desktop corner launcher under Settings. The complete bundle includes independently usable FishTank 0.20.0 and FishNet 0.7.0 with their own optional launchers, built from recorded immutable source revisions. FishBowl remains optional through App install; its 1.34.0 Windows release adds custom PNG/GIF characters, a transparent slime download and improved DeSmuME controls/fullscreen fitting. The six independent Windows utilities (File Organizer, Device Inventory, Workspace Launcher, System Monitor, System Center and Text Editor) and portable Aquarium Core package are attached. Existing library, diagnostics, offline packages, appearance and encrypted record-recovery features remain. $signature Extract the ZIP and run its single Aquarium.exe. Record backups exclude referenced games, media, saves and FishTank security data. No games, emulators or firmware are bundled. Package hashes verify consistency with the published metadata. Live device, screen-reader, gameplay and independent security acceptance remain separate checks. This release does not complete Shoal OS or the full ecosystem roadmap."
           $notes | Set-Content release/notes.txt -Encoding utf8
           $tag = 'v' + (Get-Content release/BUILD-INFO.json -Raw | ConvertFrom-Json).version
           gh release view $tag *> $null
