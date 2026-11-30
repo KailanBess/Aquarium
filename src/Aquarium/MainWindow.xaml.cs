@@ -12,6 +12,7 @@ public sealed partial class MainWindow : Window
     private bool ready;
     private bool busy;
     private bool isClosed;
+    private CornerLauncher? cornerLauncher;
     public MainWindow()
     {
         InitializeComponent();
@@ -33,6 +34,10 @@ public sealed partial class MainWindow : Window
         try
         {
             appearance.Load(); ApplyAppearance();
+            cornerLauncher = new CornerLauncher(this,
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Aquarium"),
+                Path.Combine(AppContext.BaseDirectory, "Aquarium.ico"), 0,
+                message => ShowNotice(message, InfoBarSeverity.Warning));
             await store.LoadAsync();
             installer = new PackageInstaller(store);
             ready = true;
@@ -134,6 +139,7 @@ public sealed partial class MainWindow : Window
                 RenderUpdates();
                 break;
             case "Settings":
+                if (cornerLauncher is not null) PageBody.Children.Add(Panel(cornerLauncher.Editor()));
                 PageBody.Children.Add(appearance.Editor(WinRT.Interop.WindowNative.GetWindowHandle(this), ApplyAppearance, message => ShowNotice(message, InfoBarSeverity.Error)));
                 AddFamilyAppearanceControls();
                 AddNotificationPolicyControls();
