@@ -16,7 +16,7 @@ public static class RuntimeCache
             throw new InvalidDataException("Invalid Aquarium runtime manifest.");
         root = System.IO.Path.GetFullPath(root);
         RefuseLinks(root);
-        Directory.CreateDirectory(root);
+        RetryWindowsBusy(() => Directory.CreateDirectory(root));
         var target = System.IO.Path.Combine(root, manifest.Version + "-" + manifest.Sha256[..16]);
         using var mutex = new Mutex(false, @"Local\Aquarium.Runtime." + manifest.Sha256);
         bool owned = false;
@@ -42,7 +42,8 @@ public static class RuntimeCache
                     throw new InvalidDataException("The embedded Aquarium package failed its integrity check. Download Aquarium again.");
             payload.Position = 0;
             var stage = System.IO.Path.Combine(root, ".preparing-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(stage);
+            RetryWindowsBusy(() => Directory.CreateDirectory(stage));
+            Exception? preparationFailure = null;
             try
             {
                 using var zip = new ZipArchive(payload, ZipArchiveMode.Read, true);
@@ -72,14 +73,57 @@ public static class RuntimeCache
                 if (Directory.Exists(target))
                 {
                     RefuseLinks(target);
-                    Directory.Move(target, target + ".damaged-" + Guid.NewGuid().ToString("N"));
+                    string damaged = target + ".damaged-" + Guid.NewGuid().ToString("N");
+                    RetryWindowsBusy(() => Directory.Move(target, damaged));
                 }
-                Directory.Move(stage, target);
+                RetryWindowsBusy(() => Directory.Move(stage, target));
             }
-            finally { if (Directory.Exists(stage)) Directory.Delete(stage, true); }
+            catch (Exception error) { preparationFailure = error; throw; }
+            finally
+            {
+                if (Directory.Exists(stage))
+                {
+                    PreservePreparationFailure(() => DeleteOwnStage(root, stage), preparationFailure);
+                }
+            }
             return System.IO.Path.Combine(target, "Aquarium.exe");
         }
         finally { if (owned) mutex.ReleaseMutex(); }
+    }
+
+    internal static void PreservePreparationFailure(Action cleanup, Exception? preparationFailure)
+    {
+        try { cleanup(); }
+        catch (Exception cleanupError) when (preparationFailure != null && cleanupError is IOException or UnauthorizedAccessException)
+        { /* Keep the actual preparation error. The replaceable stage remains for later review. */ }
+    }
+
+    // Windows scanners/indexers can briefly hold a newly verified runtime. Retry
+    // only the observed access/sharing/lock error families for at most 3.9 seconds.
+    // Permanent ACL denials still fail; no permissions, policy or profile changes.
+    internal static void RetryWindowsBusy(Action operation, Action<int>? delay = null, bool? windows = null)
+    {
+        int[] waits = [100, 200, 400, 800, 800, 800, 800];
+        for (int attempt = 0; ; attempt++)
+        {
+            try { operation(); return; }
+            catch (Exception error) when ((windows ?? OperatingSystem.IsWindows()) && attempt < waits.Length &&
+                error is IOException or UnauthorizedAccessException && (error.HResult & 0xffff) is 5 or 32 or 33)
+            { (delay ?? Thread.Sleep)(waits[attempt]); }
+        }
+    }
+
+    private static void DeleteOwnStage(string root, string stage)
+    {
+        root = System.IO.Path.GetFullPath(root); stage = System.IO.Path.GetFullPath(stage);
+        if (!string.Equals(System.IO.Path.GetDirectoryName(stage), root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ||
+            !System.IO.Path.GetFileName(stage).StartsWith(".preparing-", StringComparison.Ordinal)) throw new IOException("Unexpected runtime staging path was preserved.");
+        RefuseLinks(stage);
+        var pending = new Stack<string>(); pending.Push(stage);
+        while (pending.Count > 0)
+            foreach (string item in Directory.EnumerateFileSystemEntries(pending.Pop()))
+            { RefuseLinks(item); if (Directory.Exists(item)) pending.Push(item); }
+        RetryWindowsBusy(() => Directory.Delete(stage, true));
     }
 
     static bool ValidHash(string value) => value is not null && System.Text.RegularExpressions.Regex.IsMatch(value, "^[a-fA-F0-9]{64}$");
@@ -120,7 +164,8 @@ public static class RuntimeCache
     static void RefuseLinks(string path)
     {
         for (var current = path; !string.IsNullOrEmpty(current); current = System.IO.Path.GetDirectoryName(current))
-            if ((File.Exists(current) || Directory.Exists(current)) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+            if (new FileInfo(current).LinkTarget != null || new DirectoryInfo(current).LinkTarget != null ||
+                (File.Exists(current) || Directory.Exists(current)) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
                 throw new IOException("Aquarium runtime folders cannot be symbolic links or junctions.");
     }
 }
